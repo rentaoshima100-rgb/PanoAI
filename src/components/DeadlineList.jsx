@@ -37,6 +37,7 @@ export default function DeadlineList({
   statusFilter,
   periodFilter,
   selectedDay,
+  dailyWorkHours = 3,
 }) {
   const filtered = useMemo(() => {
     let items = [...deadlines];
@@ -84,7 +85,7 @@ export default function DeadlineList({
       ) : (
         <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
           {filtered.map((d, i) => (
-            <DeadlineCard key={`${d.course}-${d.title}-${i}`} deadline={d} />
+            <DeadlineCard key={`${d.course}-${d.title}-${i}`} deadline={d} dailyWorkHours={dailyWorkHours} />
           ))}
         </div>
       )}

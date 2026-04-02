@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useSheetData } from './hooks/useSheetData';
 import { useCollisionDetect } from './hooks/useCollisionDetect';
 import SheetConfig from './components/SheetConfig';
@@ -7,12 +7,15 @@ import Heatmap from './components/Heatmap';
 import DeadlineList from './components/DeadlineList';
 import WeeklyLoadChart from './components/WeeklyLoadChart';
 import FilterBar from './components/FilterBar';
+import CrunchScore from './components/CrunchScore';
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'weekly', label: 'Weekly Load' },
   { id: 'settings', label: 'Settings' },
 ];
+
+const DAILY_HOURS_KEY = 'deadline-detector-daily-hours';
 
 export default function App() {
   const { deadlines, courses, loading, error, sheetId, usingSample, saveSheetId, refresh } = useSheetData();
@@ -23,6 +26,16 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState('all');
   const [selectedDay, setSelectedDay] = useState(null);
+  const [dailyWorkHours, setDailyWorkHours] = useState(() => {
+    const stored = localStorage.getItem(DAILY_HOURS_KEY);
+    return stored ? Number(stored) : 3;
+  });
+
+  const handleDailyHoursChange = useCallback((value) => {
+    const v = Math.max(1, Math.min(6, Number(value)));
+    setDailyWorkHours(v);
+    localStorage.setItem(DAILY_HOURS_KEY, String(v));
+  }, []);
 
   const effectiveCourses = useMemo(() => {
     if (selectedCourses.length === 0) return courses;
@@ -92,9 +105,19 @@ export default function App() {
               usingSample={usingSample}
             />
 
-            <AlertBanner alerts={alerts} />
+            <AlertBanner
+              alerts={alerts}
+              deadlines={deadlines}
+              dailyWorkHours={dailyWorkHours}
+            />
 
-            <Heatmap deadlines={filteredDeadlines} onDayClick={handleDayClick} />
+            <CrunchScore deadlines={filteredDeadlines} />
+
+            <Heatmap
+              deadlines={filteredDeadlines}
+              onDayClick={handleDayClick}
+              dailyWorkHours={dailyWorkHours}
+            />
 
             <FilterBar
               courses={courses}
@@ -112,6 +135,7 @@ export default function App() {
               statusFilter={statusFilter}
               periodFilter={periodFilter}
               selectedDay={selectedDay}
+              dailyWorkHours={dailyWorkHours}
             />
           </>
         )}
@@ -132,6 +156,7 @@ export default function App() {
               statusFilter="all"
               periodFilter="all"
               selectedDay={null}
+              dailyWorkHours={dailyWorkHours}
             />
           </>
         )}
@@ -146,6 +171,39 @@ export default function App() {
               usingSample={usingSample}
               alwaysOpen
             />
+
+            <div className="bg-white border border-gray-200 rounded-xl p-5 mt-4">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Study Settings</h3>
+
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs font-medium text-gray-600">Daily study hours</label>
+                    <span className="text-sm font-bold text-blue-600">{dailyWorkHours}h / day</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={6}
+                    step={1}
+                    value={dailyWorkHours}
+                    onChange={(e) => handleDailyHoursChange(e.target.value)}
+                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                  />
+                  <div className="flex justify-between text-[10px] text-gray-400 mt-1">
+                    <span>1h</span>
+                    <span>2h</span>
+                    <span>3h</span>
+                    <span>4h</span>
+                    <span>5h</span>
+                    <span>6h</span>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-400">
+                  Controls how "Start By" dates are calculated. More daily hours = later start dates.
+                </p>
+              </div>
+            </div>
 
             <div className="bg-white border border-gray-200 rounded-xl p-5 mt-4">
               <h3 className="text-sm font-semibold text-gray-700 mb-3">Google Sheet Format</h3>

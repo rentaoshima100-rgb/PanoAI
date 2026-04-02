@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, ReferenceLine,
 } from 'recharts';
-import { getWeeklyLoad } from '../utils/collisionEngine';
+import { getWeeklyLoad, getWeekDeadlines, calculateCrunchScore, getCrunchLevel } from '../utils/collisionEngine';
 import { getCourseColor } from '../utils/colorUtils';
 
 const DANGER_LINE = 20;
@@ -10,6 +10,7 @@ const DANGER_LINE = 20;
 export default function WeeklyLoadChart({ deadlines, courses }) {
   const data = useMemo(() => {
     const all = getWeeklyLoad(deadlines);
+    const weekDls = getWeekDeadlines(deadlines);
     const now = new Date();
     now.setHours(0, 0, 0, 0);
 
@@ -20,11 +21,18 @@ export default function WeeklyLoadChart({ deadlines, courses }) {
     const startMonday = new Date(currentMonday);
     startMonday.setDate(startMonday.getDate() - 7);
 
-    return all.filter((w) => {
-      const wDate = new Date(w.week + 'T00:00:00');
-      const weeksAway = Math.round((wDate - startMonday) / (1000 * 60 * 60 * 24 * 7));
-      return weeksAway >= 0 && weeksAway < 8;
-    });
+    return all
+      .filter((w) => {
+        const wDate = new Date(w.week + 'T00:00:00');
+        const weeksAway = Math.round((wDate - startMonday) / (1000 * 60 * 60 * 24 * 7));
+        return weeksAway >= 0 && weeksAway < 8;
+      })
+      .map((w) => {
+        const items = weekDls[w.week] || [];
+        const crunch = calculateCrunchScore(items);
+        const level = getCrunchLevel(crunch.score);
+        return { ...w, crunchScore: crunch.score, crunchLevel: level };
+      });
   }, [deadlines]);
 
   const courseColors = useMemo(() => {
@@ -46,7 +54,28 @@ export default function WeeklyLoadChart({ deadlines, courses }) {
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-5 mb-4">
-      <h3 className="text-sm font-semibold text-gray-700 mb-3">Weekly Load (hours)</h3>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold text-gray-700">Weekly Load (hours)</h3>
+        <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
+          <span>Crunch scores shown on bars</span>
+        </div>
+      </div>
+
+      <div className="flex gap-2 mb-3 overflow-x-auto pb-1">
+        {data.map((w) => (
+          <div
+            key={w.week}
+            className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium flex-shrink-0"
+            style={{
+              backgroundColor: w.crunchLevel.color + '18',
+              color: w.crunchLevel.color,
+            }}
+          >
+            <span>{w.weekLabel}</span>
+            <span className="font-bold">{w.crunchScore}</span>
+          </div>
+        ))}
+      </div>
 
       <ResponsiveContainer width="100%" height={300}>
         <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>

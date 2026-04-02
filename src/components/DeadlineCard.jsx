@@ -1,4 +1,5 @@
 import { getCourseColor } from '../utils/colorUtils';
+import { calculateStartBy, getStartByUrgency } from '../utils/collisionEngine';
 
 const WEIGHT_BADGE = {
   high: 'bg-red-100 text-red-700',
@@ -12,7 +13,7 @@ const STATUS_BADGE = {
   done: { label: 'Done', cls: 'bg-emerald-100 text-emerald-700' },
 };
 
-export default function DeadlineCard({ deadline }) {
+export default function DeadlineCard({ deadline, dailyWorkHours = 3 }) {
   const color = getCourseColor(deadline.course);
   const status = STATUS_BADGE[deadline.status] || STATUS_BADGE.not_started;
 
@@ -27,8 +28,17 @@ export default function DeadlineCard({ deadline }) {
   else if (daysUntil === 1) urgency = 'Due tomorrow';
   else if (daysUntil <= 3) urgency = `${daysUntil} days left`;
 
+  const showStartBy = deadline.status !== 'done' && daysUntil >= 0 && deadline.estimated_hours > 0;
+  const startByDate = showStartBy ? calculateStartBy(deadline, dailyWorkHours) : null;
+  const startByUrgency = startByDate ? getStartByUrgency(startByDate) : null;
+  const startByFormatted = startByDate
+    ? new Date(startByDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : null;
+
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 hover:shadow-md transition-shadow">
+    <div className={`bg-white border rounded-xl p-4 hover:shadow-md transition-shadow ${
+      startByUrgency?.level === 'overdue' ? 'border-red-300 bg-red-50/30' : 'border-gray-200'
+    }`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -60,6 +70,19 @@ export default function DeadlineCard({ deadline }) {
             <span>{deadline.estimated_hours}h estimated</span>
             <span className="capitalize">{deadline.type}</span>
           </div>
+
+          {showStartBy && startByUrgency && startByUrgency.level !== 'normal' && (
+            <div className={`inline-flex items-center gap-1.5 mt-2 text-xs font-medium px-2 py-1 rounded-md border ${startByUrgency.color}`}>
+              <span>▲ Start by: {startByFormatted}</span>
+              {startByUrgency.label && <span className="ml-0.5">— {startByUrgency.label}</span>}
+            </div>
+          )}
+
+          {showStartBy && startByUrgency && startByUrgency.level === 'normal' && (
+            <div className="inline-flex items-center gap-1.5 mt-2 text-xs text-gray-400 px-2 py-1">
+              <span>▲ Start by: {startByFormatted}</span>
+            </div>
+          )}
 
           {deadline.notes && (
             <p className="text-xs text-gray-400 mt-1 truncate">{deadline.notes}</p>
